@@ -1,0 +1,17 @@
+{
+  "nombre": "ejemplo_mini (solo para probar, NO es una de las 4 instancias del enunciado)",
+  "hub": {"id": 0, "x": 50, "y": 50},
+  "destinos": [
+    {"id": 1, "x": 10, "y": 80, "riesgo": 0.2},
+    {"id": 2, "x": 85, "y": 90, "riesgo": 0.7},
+    {"id": 3, "x": 90, "y": 15, "riesgo": 0.1},
+    {"id": 4, "x": 20, "y": 20, "riesgo": 0.4}
+  ],
+  "estaciones_recarga": [{"id": 100, "x": 50, "y": 95}],
+  "bateria_max": 150,
+  "consumo_por_unidad": 1.0,
+  "no_fly": [
+    [[40, 60], [60, 60], [60, 75], [40, 75]],
+    [[65, 30], [80, 30], [72, 45]]
+  ]
+}

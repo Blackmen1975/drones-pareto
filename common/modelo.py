@@ -1,5 +1,6 @@
 """Lectura de instancias .json y evaluación de una ruta (Modelado formal de la memoria)."""
 import json
+from common.geometria import distancia, tramo_valido
 
 
 def cargar_instancia(ruta_json):
@@ -26,4 +27,32 @@ def evaluar_ruta(inst, ruta):
         DEVOLVER (dist, riesgo, recargas)
     Esta regla de recarga es una DECISIÓN DE DISEÑO: explícala en la memoria.
     """
-    raise NotImplementedError
+    pos = {d["id"]: (d["x"], d["y"]) for d in inst["destinos"]}
+    riesgo = {d["id"]: d["riesgo"] for d in inst["destinos"]}
+    hub = (inst["hub"]["x"], inst["hub"]["y"])
+    estaciones = [(e["x"], e["y"]) for e in inst["estaciones_recarga"]]
+    puntos = [hub] + [pos[i] for i in ruta] + [hub]
+    riesgos = [0] + [riesgo[i] for i in ruta] + [0]
+
+    dist_total = 0
+    riesgo_total = 0
+    recargas = 0
+    bateria = inst["bateria_max"]
+    consumo = inst["consumo_por_unidad"]
+
+    for k in range(len(puntos) - 1):
+        a = puntos[k]
+        b = puntos[k + 1]
+        if not tramo_valido(a, b, inst["no_fly"]):
+            return None
+        d = distancia(a, b)
+        if d * consumo > bateria:
+            e = min(estaciones, key=lambda s: distancia(a, s))
+            d = distancia(a, e) + distancia(e, b)
+            recargas = recargas + 1
+            bateria = inst["bateria_max"] - distancia(e, b) * consumo
+        else:
+            bateria = bateria - d * consumo
+        dist_total = dist_total + d
+        riesgo_total = riesgo_total + d * (riesgos[k] + riesgos[k + 1]) / 2
+    return (dist_total, riesgo_total, recargas)

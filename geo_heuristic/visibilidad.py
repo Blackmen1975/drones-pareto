@@ -5,18 +5,29 @@ Idea: desde el punto actual, ir al destino no visitado MÁS CERCANO que se «vea
 """
 
 
-def resolver(inst, alfa=0.5):
-    """Devuelve una ruta (lista de ids).
+from common.geometria import distancia, tramo_valido
 
-    alfa pondera los objetivos para obtener varias soluciones distintas:
-        coste(a, b) = alfa * distancia + (1 - alfa) * riesgo_normalizado
-    Pseudocódigo:
-        actual := hub ; pendientes := todos los destinos ; ruta := []
-        MIENTRAS pendientes:
-            candidatos := [d en pendientes SI tramo_valido(actual, d)]
-            SI candidatos vacío: (decide: ¿desvío por un vértice de polígono? ¿aceptar el mejor inválido?)
-            elegido := candidato de menor coste(actual, d)
-            añadir a ruta ; quitar de pendientes ; actual := elegido
-        DEVOLVER ruta
-    """
-    raise NotImplementedError
+
+def resolver(inst, alfa=0.5):
+    """Vecino más cercano con visibilidad. alfa=1 solo distancia; alfa=0 prima el riesgo."""
+    pos = {d["id"]: (d["x"], d["y"]) for d in inst["destinos"]}
+    riesgo = {d["id"]: d["riesgo"] for d in inst["destinos"]}
+    actual = (inst["hub"]["x"], inst["hub"]["y"])
+    riesgo_actual = 0
+    pendientes = set(pos)
+    ruta = []
+    while pendientes:
+        candidatos = [i for i in pendientes if tramo_valido(actual, pos[i], inst["no_fly"])]
+        if not candidatos:              # nadie visible: elige igualmente (la ruta podrá salir inválida)
+            candidatos = list(pendientes)
+
+        def coste(i):
+            d = distancia(actual, pos[i])
+            return d * (alfa + (1 - alfa) * (riesgo_actual + riesgo[i]) / 2)
+
+        elegido = min(candidatos, key=coste)
+        ruta.append(elegido)
+        pendientes.remove(elegido)
+        actual = pos[elegido]
+        riesgo_actual = riesgo[elegido]
+    return ruta

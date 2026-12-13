@@ -1,28 +1,50 @@
-"""Enfoque 1: Branch and Bound (fichero «Tema 4», apartado 4.4: ramificación y poda).
-
-Exacto: explora el árbol de rutas parciales y PODA cuando una cota demuestra que
-la rama no puede mejorar la mejor solución encontrada. Exponencial en el peor caso
-(TSP es NP-difícil), por eso lleva un límite de tiempo para N grande.
-"""
+"""Enfoque 1: Branch and Bound (fichero «Tema 4», apartado 4.4)."""
+import math
 import time
 
+from common.geometria import distancia, tramo_valido
+from geo_heuristic.visibilidad import resolver as heuristica
+from metaheuristic.recocido import coste
 
-def resolver(inst, alfa=0.5, limite_segundos=60):
-    """Devuelve (mejor_ruta, es_optima). es_optima=False si se agotó el tiempo.
 
-    Pseudocódigo (búsqueda en profundidad con poda):
-        mejor := ruta de geo_heuristic (buena cota superior inicial) ; coste_mejor := coste(mejor)
-        FUNCIÓN explorar(parcial, coste_parcial):
-            SI se pasó el tiempo: marcar no óptima ; VOLVER
-            SI parcial contiene todos: cerrar al hub ; SI coste < coste_mejor: actualizar ; VOLVER
-            PARA cada destino d no visitado, ordenado por cercanía:
-                SI NO tramo_valido(último, d): CONTINUAR       # restricción no-fly
-                c := coste_parcial + coste(último, d)
-                cota := c + COTA_INFERIOR(lo que falta)       # p. ej. suma de la arista más barata
-                                                              # que sale de cada destino pendiente
-                SI cota >= coste_mejor: CONTINUAR             # <-- PODA
-                explorar(parcial + [d], c)
-    Justificación para la memoria: la cota debe ser optimista (no sobreestimar)
-    para que la poda no descarte la solución óptima.
-    """
-    raise NotImplementedError
+def resolver(inst, alfa=0.5, limite_segundos=10):
+    """Devuelve (mejor_ruta, es_optima). es_optima=False si se acabó el tiempo."""
+    pos = {d["id"]: (d["x"], d["y"]) for d in inst["destinos"]}
+    riesgo = {d["id"]: d["riesgo"] for d in inst["destinos"]}
+    hub = (inst["hub"]["x"], inst["hub"]["y"])
+    zonas = inst["no_fly"]
+    N = len(pos)
+
+    # Mejor solución conocida al empezar: la mejor de la heurística (cota superior)
+    estado = {"ruta": None, "coste": math.inf, "optima": True}
+    for a in [0, 0.25, 0.5, 0.75, 1]:
+        r = heuristica(inst, a)
+        c = coste(inst, r, alfa)
+        if c < estado["coste"]:
+            estado["ruta"], estado["coste"] = r, c
+
+    inicio = time.process_time()
+
+    def explorar(parcial, actual, r_actual, c_parcial):
+        if time.process_time() - inicio > limite_segundos:
+            estado["optima"] = False                      # ya no podemos garantizar el óptimo
+            return
+        if len(parcial) == N:                          # ruta completa: ¿mejora?
+            c = coste(inst, parcial, alfa)
+            if c < estado["coste"]:
+                estado["ruta"], estado["coste"] = parcial[:], c
+            return
+        pendientes = [i for i in pos if i not in parcial]
+        pendientes.sort(key=lambda i: distancia(actual, pos[i]))   # primero los cercanos
+        for i in pendientes:
+            if not tramo_valido(actual, pos[i], zonas):
+                continue                               # cruza zona prohibida
+            d = distancia(actual, pos[i])
+            c = c_parcial + alfa * d + (1 - alfa) * d * (r_actual + riesgo[i]) / 2
+            cota = c + alfa * distancia(pos[i], hub)   # optimista: volver recto al hub
+            if cota >= estado["coste"]:
+                continue                                    # PODA: esta rama no puede ganar
+            explorar(parcial + [i], pos[i], riesgo[i], c_parcial + d * (r_actual + riesgo[i]) / 2)
+
+    explorar([], hub, 0, 0)
+    return estado["ruta"], estado["optima"]

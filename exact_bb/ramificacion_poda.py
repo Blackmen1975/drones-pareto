@@ -44,7 +44,7 @@ def resolver(inst, alfa=0.5, limite_segundos=10):
             cota = c + alfa * distancia(pos[i], hub)   # optimista: volver recto al hub
             if cota >= estado["coste"]:
                 continue                                    # PODA: esta rama no puede ganar
-            explorar(parcial + [i], pos[i], riesgo[i], c_parcial + d * (r_actual + riesgo[i]) / 2)
+            explorar(parcial + [i], pos[i], riesgo[i], c)
 
     explorar([], hub, 0, 0)
     return estado["ruta"], estado["optima"]
